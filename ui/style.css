@@ -203,6 +203,8 @@ td.nowrap { white-space: nowrap; }
 .current-render-settings { margin-bottom: 22px; }
 
 .logo small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.about-version { font-weight: 600; }
+.about-version a { font-weight: 400; }
 .about-panel { max-width: 760px; margin-top: 14px; }
 .about-panel h2 { margin-top: 0; }
 .about-name { font-size: 18px; font-weight: 600; margin-bottom: 0; }

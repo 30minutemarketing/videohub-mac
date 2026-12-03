@@ -135,7 +135,7 @@ function updateLive() {
 }
 
 // ---------- router
-const pages = { outputs: outputsPage, projects: projectsPage, p: projectPage, review: reviewPage, renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, about: page => aboutPage(page, h) };
+const pages = { outputs: outputsPage, projects: projectsPage, p: projectPage, review: reviewPage, renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, about: page => aboutPage(page, h, api) };
 let cleanup = null;
 async function render() {
   await agentReady;
