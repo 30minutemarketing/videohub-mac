@@ -1,10 +1,11 @@
 # Change log
 
-## Unreleased
+## VideoHub for Mac 0.2.0
 
 - Folders on Projects, Renders and Recent renders. Each watched video studio appears as a folder (its `tutorials`, `edits` and similar sub-folders together); you can also create your own folders and move projects into them. Nothing moves on disk.
 - "Add from disk…" adds a video studio or project folder straight from the folder bar.
 - Sort and group: projects by date, name, size, notes; recent renders by date, project, length or file size; render history by clicking a column title.
+- The About, Projects and Renders screenshots are updated.
 
 ## VideoHub for Mac 0.1.1
 
