@@ -1,7 +1,7 @@
 import { agentName } from './agent.js';
 // Review studio v2: always-visible tools, a real transport bar, timeline with strip + waveform,
 // zoom/pan, compare (side / wipe / difference), review copy for instant frame stepping.
-import { h, api, toast, TC, DUR, AGO, onHubEvent, openFolder } from './app.js';
+import { h, api, toast, TC, DUR, AGO, onHubEvent, openFolder, reloadWhenIdle } from './app.js';
 import { COLORS, WIDTHS, paint, bbox, hit, pinR, PIN_HEAD } from './review/shapes.js';
 import { createTimeline } from './review/timeline.js';
 import { createNotesPanel } from './review/notes.js';
@@ -152,7 +152,7 @@ export async function reviewPage(page, id, relArg = '') {
   const helpBtn = h('button', { class: 'ghost', title: 'How to use, all keyboard shortcuts (?)', onclick: () => toggleHelp() }, '❔ Help');
   const folderBtn = h('button', { class: 'ghost', title: 'Open project folder in the file manager: ' + p.path, onclick: () => openFolder(id) }, '📂 Folder');
   const liveRefreshBtn = liveMode ? h('button', { class: 'ghost', title: 'Find the current page again and reload the code', onclick: async () => {
-    try { const fresh = await api('/api/project/' + id + '/live'); if (fresh.ok) liveSrc.reload(fresh); else toast(fresh.reason, true); }
+    try { const fresh = await api('/api/project/' + id + '/live'); if (fresh.ok) applyLive(fresh); else toast(fresh.reason, true); }
     catch (e) { toast(e.message, true); }
   } }, '↻ Reload') : null;
   const fileBtn = liveMode ? null : h('button', { class: 'ghost', title: 'Open the current video folder with the file selected', onclick: () => openFolder(id, cur.rel) }, '📄 Show file');
@@ -214,6 +214,13 @@ export async function reviewPage(page, id, relArg = '') {
 
   // stage
   const liveSrc = liveMode ? createLiveSource(liveInfo, { onStatus: st => liveStatus(st) }) : null;
+  // the player, waveform and sound rows are built for the sound file found at page open: when it appears, goes or is
+  // another file, only a new page picks that up (waits while a note is being written)
+  const pageSound = liveInfo?.audioPath || null;
+  function applyLive(fresh) {
+    liveSrc.reload(fresh);
+    if ((fresh.audioPath || null) !== pageSound) reloadWhenIdle();
+  }
   const liveCover = liveSrc ? createLiveCover({ source: liveSrc, save: data => api(`/api/project/${id}/live-thumb`, { method: 'POST', body: data }) }) : null;
   const videoA = liveSrc || h('video', { src: '/media?p=' + encodeURIComponent(cur.path), preload: 'auto', playsinline: true });
   const videoB = h('video', { preload: 'auto', muted: true, playsinline: true, class: 'vb', hidden: true });
@@ -789,7 +796,7 @@ export async function reviewPage(page, id, relArg = '') {
     S.resumeAt = videoA.currentTime; S.resumePlay = !videoA.paused;
     videoA.src = url; S.usingProxy = isProxy; proxyUi({ state: 'ready' });
   }
-  proxyPill.onclick = () => { if (liveSrc) { liveSrc.reload(); return; } if (!proxyUrl) return; useSource(S.usingProxy ? '/media?p=' + encodeURIComponent(cur.path) : proxyUrl, !S.usingProxy); };
+  proxyPill.onclick = () => { if (liveSrc) { refetchLive(); return; } if (!proxyUrl) return; useSource(S.usingProxy ? '/media?p=' + encodeURIComponent(cur.path) : proxyUrl, !S.usingProxy); };
   if (!liveSrc) api('/api/media/proxy?p=' + encodeURIComponent(cur.path)).then(st => {
     proxyKey = st.key;
     if (st.state === 'ready') { proxyUrl = st.url; useSource(st.url, true); } else proxyUi(st);
@@ -888,9 +895,10 @@ export async function reviewPage(page, id, relArg = '') {
     else notes.push(n);
     notesPanel.render(); timeline.draw(); redraw();
   });
-  const offLive = onHubEvent('live-changed', ev => { if (liveSrc && ev?.project === id) { api('/api/project/' + id + '/live').then(fresh => {
-        if (fresh.ok) liveSrc.reload(fresh);
-      }).catch(e => toast('Could not reload code: ' + e.message, true)); toast('Code changed, preview reloaded' + (ev.files?.length ? ': ' + ev.files.slice(0, 3).join(', ') : '')); } });
+  const refetchLive = () => api('/api/project/' + id + '/live').then(fresh => { if (fresh.ok) applyLive(fresh); }).catch(e => toast('Could not reload code: ' + e.message, true));
+  const offLive = onHubEvent('live-changed', ev => { if (liveSrc && ev?.project === id) { refetchLive(); toast('Code changed, preview reloaded' + (ev.files?.length ? ': ' + ev.files.slice(0, 3).join(', ') : '')); } });
+  // hub_live asked for the page that is already open: the router sees no change, so look at the film again here
+  const offShow = onHubEvent('navigate', ev => { if (liveSrc && ev?.hash === location.hash) refetchLive(); });
   const offProxy = onHubEvent('proxy', ev => {
     if (!ev || ev.key !== proxyKey) return;
     if (ev.state === 'ready') api('/api/media/proxy?p=' + encodeURIComponent(cur.path)).then(st => { if (st.state === 'ready') { proxyUrl = st.url; useSource(st.url, true); } });
@@ -1086,7 +1094,7 @@ export async function reviewPage(page, id, relArg = '') {
     shuttle.stop({ pause: false }); transport.destroy();
     ro2.disconnect(); cancelAnimationFrame(clampRaf); topFit.destroy(); dockSplit.destroy(); sideSplit.destroy(); styleMenu?.close(); side.destroy();
     appEl?.classList.remove('app-editor', 'side-peek'); mainEl?.classList.remove('main-editor');
-    offTips(); ro.disconnect(); timeline.destroy(); clearInterval(diffTimer); offProxy(); offLive(); offNote(); renderBtn?.destroy(); sceneEd?.destroy(); scanner?.destroy(); mixer?.destroy(); mixer = null; soundEd?.destroy(); soundEd = null; edit2d?.destroy(); liveCover?.destroy(); liveSrc?.destroy();
+    offTips(); ro.disconnect(); timeline.destroy(); clearInterval(diffTimer); offProxy(); offLive(); offShow(); offNote(); renderBtn?.destroy(); sceneEd?.destroy(); scanner?.destroy(); mixer?.destroy(); mixer = null; soundEd?.destroy(); soundEd = null; edit2d?.destroy(); liveCover?.destroy(); liveSrc?.destroy();
     videoA.pause(); videoA.removeAttribute('src'); videoA.load(); videoB.pause(); videoB.removeAttribute('src'); videoB.load();
     page.classList.remove('page-wide', 'page-editor');
   };

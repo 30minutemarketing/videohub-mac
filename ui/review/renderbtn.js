@@ -32,16 +32,17 @@ export function createRenderButton(p, { notes }) {
   async function chooseRender() {
     const rc = await api(`/api/project/${id}/recipe`).catch(() => ({}));
     const ro = await api(`/api/project/${id}/render-options`).catch(() => ({}));
-    const canFull = !!(p.studio || ro.script || rc.script);
+    const command = ro.command || null;   // no render script, but a saved render command
+    const canFull = !!(p.studio || ro.script || command);
     if (!canFull) { toast(`This project has no render script (render.js) that VideoHub can run. Ask ${agentName()} to render it.`, true); return; }
     const fixed = notes().filter(n => FIXED.includes(n.status)).map(n => n.id);
-    const canPart = !!rc.chunkSec && fixed.length > 0 && (p.studio || p.family === 'A');
+    const canPart = !command && !!rc.chunkSec && fixed.length > 0 && (p.studio || p.family === 'A');
     // settings: only what this project's render understands, defaults from its recipe
     const set = { workers: ro.workers?.default || 2, fps: ro.fps?.default || null, codec: ro.codecDefault || 'auto' };
     const sel = (label, help, values, cur, onch, fmt = v => v) => h('label', { class: 'rset', title: help }, h('span', { class: 'dim' }, label),
       h('select', { onchange: e => onch(e.target.value) }, values.map(v => h('option', { value: v, selected: String(v) === String(cur) }, fmt(v)))));
     const fpsSel = ro.fps ? sel('FPS', 'Frames per second (fixed for partial renders: chunks must match)', [24, 25, 30, 50, 60].concat(ro.fps.default).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b), set.fps, v => { set.fps = +v; updInfo(); }) : null;
-    const settings = h('div', { class: 'rsets' },
+    const settings = command ? null : h('div', { class: 'rsets' },
       sel(p.studio ? 'Chrome instances' : 'Parallel', 'Render workers running at once (more workers need more RAM)', Array.from({ length: ro.workers?.max || 4 }, (_, i) => i + 1), set.workers, v => { set.workers = +v; }),
       fpsSel,
       ro.codecs ? sel('Encoder', ro.codecEnv ? 'auto: the graphics card when this PC has one that can encode video (same quality, usually faster), else the processor (x264). Default: Settings → Render speed.' : 'auto: NVENC with NVIDIA, otherwise x264 (AMD AMF is offered too, but it lost detail in tests)', ro.codecs, set.codec, v => { set.codec = v; }, v => ro.codecLabels?.[v] || v) : null);
@@ -83,9 +84,11 @@ export function createRenderButton(p, { notes }) {
       opt('full', 'Full film', `Render the whole film again${mins ? ` (${mins} min film)` : ''}.`),
       ro.preview ? opt('preview', 'Quick preview', 'Half resolution, 30 fps: a faster render for checking the film before the final version.') : null,
       h('div', { class: 'rsec' }, 'Output'), infoEl,
-      h('div', { class: 'rsec' }, 'Settings'), settings,
-      h('div', { class: 'rsec' }, 'Save to'), outBox,
-      h('p', { class: 'dim', style: { fontSize: '12.5px' } }, 'Added to the VideoHub queue (one render at a time, with RAM protection). Progress appears on this button.')), 'Render');
+      command ? null : h('div', { class: 'rsec' }, 'Settings'), settings,
+      command ? h('div', { class: 'rsec' }, 'Command') : null,
+      command ? h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, command) : null,
+      command ? null : h('div', { class: 'rsec' }, 'Save to'), command ? null : outBox,
+      h('p', { class: 'dim', style: { fontSize: '12.5px' } }, command ? 'This project renders with its own command. It joins the VideoHub queue and may wait for your Approve on the Renders page.' : 'Added to the VideoHub queue (one render at a time, with RAM protection). Progress appears on this button.')), 'Render');
     if (!ok) return;
     try {
       const env = {};
@@ -93,7 +96,7 @@ export function createRenderButton(p, { notes }) {
       if (ro.codecs && set.codec !== (ro.codecDefault || 'auto')) env[ro.codecEnv || 'CODEC'] = set.codec;
       job = await api('/api/jobs', { method: 'POST', body: { project: id, mode, notes: mode === 'partial' ? fixed : [], workers: set.workers, env, copyTo: copyTo || undefined } });
       try { if (copyTo) { localStorage.setItem('vh-copyto-' + id, copyTo); localStorage.setItem('vh-copyto-last', copyTo); } else localStorage.removeItem('vh-copyto-' + id); } catch { }
-      show(); toast(mode === 'partial' ? `Partial render queued: ${job.chunks?.length || ''} chunks` : mode === 'preview' ? 'Preview render queued' : 'Full render queued');
+      show(); toast(job.needsApproval ? 'Render queued: approve its command on the Renders page' : mode === 'partial' ? `Partial render queued: ${job.chunks?.length || ''} chunks` : mode === 'preview' ? 'Preview render queued' : 'Full render queued');
       if (job.ramNote) toast(job.ramNote);
     } catch (e) { toast('Could not start render: ' + e.message, true); }
   }

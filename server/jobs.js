@@ -71,14 +71,20 @@ export async function recipe(p) {
   return r;
 }
 
+const hasScript = (p, rc) => fs.existsSync(path.resolve(p.path, rc.script || 'render.js'));
+
 const merge = rs => { const s = rs.slice().sort((a, b) => a[0] - b[0]), o = []; for (const [a, b] of s) { const l = o[o.length - 1]; if (l && a <= l[1] + 1e-6) l[1] = Math.max(l[1], b); else o.push([a, b]); } return o; };
 
 // ---------- create
 export async function create(body) {
   const p = project(body.project); if (!p) throw Object.assign(new Error('Project not found: ' + body.project), { code: 404 });
   const rc = await recipe(p);
-  const mode = body.mode || 'partial';
+  let mode = body.mode || 'partial';
   if (!['partial', 'full', 'preview', 'command'].includes(mode)) throw Object.assign(new Error('mode: partial | full | preview | command'), { code: 400 });
+  // no render script, but the project saved its own command (project.json render.command): a full render runs that
+  const noScript = !p.studio && !hasScript(p, rc);
+  if (noScript && mode === 'full' && rc.command) { mode = 'command'; body = { ...body, cmd: rc.command, output: rc.output }; }
+  else if (noScript && mode !== 'command') throw Object.assign(new Error(rc.command ? 'This project renders with its own command: only a full render is possible.' : `This project has no ${rc.script} for VideoHub to run. Save its own render command and output (project.json render.command, render.output), or use mode:"command".`), { code: 400 });
   const workers = +(body.workers ?? rc.workers ?? 1);
   if (!Number.isInteger(workers) || workers < 1 || workers > (p.studio ? 4 : 8)) throw Object.assign(new Error('Invalid number of render workers.'), { code: 400 });
   const job = { id: 'j' + Date.now().toString(36) + '-' + randomUUID().slice(0, 8), project: p.id, projectName: p.title || p.name, path: p.path, mode, state: 'queued', createdAt: now(), session: body.session || null, notes: body.notes || [], env: { ...rc.env, ...(body.env || {}) }, workers, progress: 0 };
@@ -443,17 +449,19 @@ async function renderInfo(p) {
   const vN = Math.max(versions.reduce((m, v) => Math.max(m, v.v || 0), 0), maxNameVersion(p)) + 1;
   const done = jobs.filter(j => j.project === p.id && j.state === 'done' && j.durationSec).reverse();
   const lastFull = done.find(j => j.mode === 'full'), lastPart = done.find(j => j.mode === 'partial' && j.chunks?.length);
-  return { w, h, fps: out?.fps || rc.fps, dur, chunkSec: rc.chunkSec || null, dir: rdir(p),
-    next: { v: vN, file: `${baseOf(p)}_v${vN}.mp4`, preview: `${baseOf(p)}_preview_v${vN}.mp4`, previewDir: p.path },
+  const own = !p.studio && !hasScript(p, rc) && rc.command ? rc : null;
+  return { w, h, fps: out?.fps || rc.fps, dur, chunkSec: rc.chunkSec || null, dir: own?.output ? path.dirname(path.resolve(p.path, own.output)) : rdir(p),
+    next: { v: vN, file: own ? (own.output ? path.basename(own.output) : '') : `${baseOf(p)}_v${vN}.mp4`, preview: `${baseOf(p)}_preview_v${vN}.mp4`, previewDir: p.path },
     bytesPerSec: out?.size && out?.dur ? out.size / out.dur : null, fullSec: lastFull?.durationSec || null, fullFps: lastFull ? +(lastFull.env?.FPS || rc.fps) : null,
     partSecPerChunk: lastPart ? lastPart.durationSec / lastPart.chunks.length : null };
 }
 async function renderOptions0(p) {
   const rc = await recipe(p);
   if (p.studio) return { studio: true, partial: !!rc.chunkSec, preview: false, fps: null, workers: { default: rc.workers, max: 4 }, codecs: ['auto', 'x264', 'nvenc', 'amf'], dur: +rc.env.DUR || null };
+  if (!p.studio && !hasScript(p, rc)) return { studio: false, script: null, command: rc.command || null, partial: false, preview: false, fps: null, workers: null, codecs: null, dur: +rc.env.DUR || null };
   let src = ''; try { src = fs.readFileSync(path.join(p.path, rc.script), 'utf8'); } catch { }
   const env = new Set([...src.matchAll(/process\.env\.([A-Z_]+)/g)].map(m => m[1]));
-  return { studio: false, script: fs.existsSync(path.join(p.path, rc.script)) ? rc.script : null, partial: p.family === 'A' && !!rc.chunkSec,
+  return { studio: false, script: rc.script, partial: p.family === 'A' && !!rc.chunkSec,
     preview: env.has('PREVIEW'), fps: env.has('FPS') ? { default: rc.fps || 30 } : null, workers: { default: rc.workers || 2, max: 8, env: env.has('WK') ? 'WK' : null }, dur: +rc.env.DUR || null,
     // a script that reads VIDEOHUB_ENCODER (the template's render.js) gets the encoder choice; default = Settings' choice
     ...(env.has('VIDEOHUB_ENCODER') ? { codecs: ENCODERS.filter(n => n === 'auto' || n === 'x264' || PROBE_ORDER.includes(n)), codecEnv: 'VIDEOHUB_ENCODER', codecDefault: rc.env.VIDEOHUB_ENCODER || config().render?.encoder || 'auto', codecLabels: LABELS } : { codecs: null }) };

@@ -113,6 +113,11 @@ ignore it), `VIDEOHUB_JOB` (the job id) and `VIDEOHUB_DIR` (the VideoHub folder 
 Any other `render.env` keys are passed too. Progress is read from stdout lines like `12/40 chunks to render` and
 `[w0] chunk 3 ok — 5 done` (also `chunk 3 ok  5/40  85s` and `w1] 120/600`).
 
+A project whose renderer lives elsewhere has no render script of its own. Save its command in `project.json`:
+`"render": { "command": "node ../tools/render.js", "output": "final.mp4" }`. "🎬 Render" (full) then runs that command in
+the project folder and registers `output` as a new version, with the same approval step as `mode:"command"`. Without a
+script or a saved command, the render is refused.
+
 ### 4.1 Families (what the scan reads from the script's source)
 - **A, chunked** — has `CH = <frames per chunk>` and the word `chunks`: writes `render/chunks/c_000.mp4, c_001.mp4 …`.
   Full and partial renders, versions, chunk-accurate notes.

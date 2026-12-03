@@ -168,7 +168,7 @@ export function watch(p, onChange) {
   };
   try {
     const w = fs.watch(root, { recursive: true }, (ev, name) => {
-      if (!name || SKIP.test(name) || /(^|[\\/])tweaks\.json$/i.test(name) || !/\.(m?js|html|css|json|glsl|frag|vert|png|jpe?g|webp|svg|wav|mp3|woff2?|ttf|otf|glb|gltf|bin)$/i.test(name)) return;
+      if (!name || SKIP.test(name) || /(^|[\\/])tweaks\.json$/i.test(name) || !/\.(m?js|html|css|json|glsl|frag|vert|png|jpe?g|webp|svg|wav|mp3|m4a|aac|ogg|flac|woff2?|ttf|otf|glb|gltf|bin)$/i.test(name)) return;
       if (/\.(vhtmp|vhorig\.wav)$/i.test(name) || (quiet.get(norm(path.resolve(root, name))) || 0) > Date.now()) return;
       if (!reallyChanged(name)) return;
       invalidateSource(p);

@@ -63,7 +63,7 @@ es.addEventListener('open', () => { clearTimeout(downTimer); downTimer = null; i
 let userScan = false, uiVersion = null, reloadPending = false;
 export const markUserScan = () => { userScan = true; };
 const busyWriting = () => !!document.querySelector('.composer, .rv2-composer, .rv2-drafts:not([hidden]), .nc textarea, .textin:not([hidden])');
-function reloadWhenIdle() {
+export function reloadWhenIdle() {
   if (busyWriting()) { reloadPending = true; return; }   // never lose a note being written
   location.reload();
 }
