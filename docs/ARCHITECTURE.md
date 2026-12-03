@@ -23,6 +23,7 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 | `server/legacy.js`, `ui/values.js` | Stored values (note/project/thumbnail statuses, note kinds) and the one place old Turkish values are mapped to English. |
 | `server/scan.js` | Projects under the roots, video roles, duplicates, card thumbnails; root watchers so soft scans re-walk only changed projects. |
 | `server/source-revision.js` | A project's code revision (live covers; 409 on stale covers). |
+| `server/folders.js`, `ui/folders.js` | Folders that organize Projects, Renders and Recent renders: studios made from the watched folders (`tutorials`/`edits`/… belong to their parent) and the user's own folders. Labels only, saved in `data/folders.json`; nothing moves on disk. |
 | `server/live.js` | Live preview: finds the page/fps/size/length/sound, serves `/live/<id>/…`, watches code → SSE `live-changed`. |
 | `server/notes.js` | Review notes (`.videohub/notes.json`), frame pictures cut by ffmpeg in one queue, the agent-directed copied note text. |
 | `server/jobs.js` | Render queue (`data/jobs.json`): one at a time, partial re-renders, concat, sound, versions, `register()`. |
@@ -65,7 +66,7 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
   not move focus into the note box; letter shortcuts normalise Turkish `ı`/`İ` to `i`.
 
 ## Data
-- `data/` (per machine, never in git): `config.json`, `setup-answers.json`, `encoders.json`, `index.json` (scan), `jobs.json`, `probe-cache.json`, `thumbs/`,
+- `data/` (per machine, never in git): `config.json`, `folders.json`, `setup-answers.json`, `encoders.json`, `index.json` (scan), `jobs.json`, `probe-cache.json`, `thumbs/`,
   `media/`, `proxy/`, `ciktilar.json` (outputs index), `seen-outputs.json`, `perf.jsonl`, `sfx-lib/`.
 - Per project: `.videohub/` (notes, versions, project.json, scenes, chats, autoscan, thumbnails) and `tweaks.json`,
   `vhaudio/`, `vh2d/` next to the film.

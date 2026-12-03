@@ -17,6 +17,8 @@ VideoHub for Mac is for people who want to use videos to help build a profitable
 ![The About page](docs/screenshots/about.png)
 
 ## Features
+- **Folders** — organize Projects, Renders and Recent renders by video studio or by your own folders, then sort and
+  group the lists. A studio’s `tutorials` and `edits` sub-folders show as one folder. Nothing moves on disk.
 - **Projects** — every film in your watched folders with its videos, versions, notes and disk use; a live cover for
   films that have no video yet.
 - **Live preview, no render** — plays a film from its page (`window.renderOut(t)`), frame-accurate, with its sound,
