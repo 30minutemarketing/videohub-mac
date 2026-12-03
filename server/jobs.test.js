@@ -14,7 +14,7 @@ const code = fs.readFileSync(new URL('./jobs.js', import.meta.url), 'utf8')
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 function harness(platform = {}) {
   const base = path.resolve('.test-tmp', 'queue-fixture');
-  const files = new Set(), children = [], timers = [], events = [], log = [];
+  const files = new Set(['p1', 'p2'].map(id => path.join(base, id, 'render.js'))), children = [], timers = [], events = [], log = [];
   let pid = 100, workers = 1, maxParallel = 1, guard = { running: false }, encoder = 'auto';
   const projects = new Map(['p1', 'p2'].map(id => [id, { id, name: id, path: path.join(base, id), studio: base, outDir: path.join(base, 'out', id), outputs: [], render: {} }]));
   const spawn = (cmd, args, opts) => {
@@ -286,4 +286,19 @@ test('folder picker reports an unsupported dialog at the top level for the UI te
   h.routes((method, url, fn) => handlers.set(method + ' ' + url, fn), async req => req);
   const result = await handlers.get('POST /api/pick-folder')({ start: '/home/me' });
   assert.equal(result.unsupported, true); assert.equal(result.path, undefined);
+});
+
+test('a project without a render script runs its saved command after approval, or is refused', async () => {
+  let meta = {};
+  const q = harness({ readJson: (file, fallback) => file.endsWith('project.json') ? meta : fallback,
+    config: () => ({ maxParallelRenders: 1, render: {} }) });
+  q.projects.get('p1').studio = null;
+  q.files.delete(path.join(q.projects.get('p1').path, 'render.js'));
+  await assert.rejects(q.create({ project: 'p1', mode: 'full' }), /no render\.js/);
+  assert.equal(q.children.length, 0);
+  meta = { render: { command: 'node ../tool.js', output: 'final.mp4' } };
+  await assert.rejects(q.create({ project: 'p1', mode: 'preview' }), /only a full render/);
+  const job = await q.create({ project: 'p1', mode: 'full' });
+  assert.equal(job.mode, 'command'); assert.equal(job.cmd, 'node ../tool.js'); assert.equal(job.output, 'final.mp4');
+  assert.equal(job.needsApproval, true); assert.equal(q.children.length, 0);
 });
