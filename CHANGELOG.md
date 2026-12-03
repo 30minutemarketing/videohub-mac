@@ -1,5 +1,10 @@
 # Change log
 
+## VideoHub for Mac 0.1.1
+
+- The About page shows the version number, with a link to release notes and updates.
+- The About screenshot is updated.
+
 ## VideoHub for Mac 0.1.0
 
 The first release of the Mac edition, based on the open-source [VideoHub by TensaikunYT](https://github.com/TensaikunYT/Videohub) (MIT).
