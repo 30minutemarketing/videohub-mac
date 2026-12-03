@@ -211,3 +211,18 @@ td.nowrap { white-space: nowrap; }
 .about-name + p { margin-top: 2px; }
 .about-cta { display: inline-block; background: var(--accent); color: #1a1006; font-weight: 600; border-radius: var(--r); padding: 8px 16px; }
 .about-credit { max-width: 760px; margin-top: 14px; font-size: 12px; }
+
+/* folders: the chip bar, sort / group pickers and group headings (Projects, Renders, Recent renders) */
+.folderbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; }
+.folderbar .chip { border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; }
+.folderbar .chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.folderbar .chip .n { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.folderbar .chip.on .n { color: inherit; }
+.pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.group-head { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; font-weight: 600; margin: 20px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+.group-head span { font-weight: 400; font-size: 12px; }
+.output-list .group-head { margin: 10px 0 0; }
+.cardfolder { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.sorthead { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
+button.sorthead:hover, button.sorthead.on { background: none; color: var(--text); }
+table.t tr.grouprow td { background: var(--row); }

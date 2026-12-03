@@ -31,6 +31,7 @@ import { openFile } from './open-file.js';
 import { transcript } from './transcript.js';
 import { ramHogs } from './ramhogs.js';
 import * as thumbstudio from './thumbstudio/store.js';
+import * as folders from './folders.js';
 
 const UI = path.join(HUB_DIR, 'ui');
 const VERSION = readJson(path.join(HUB_DIR, 'package.json'), {}).version || '';   // read once: the version of the running code
@@ -119,6 +120,23 @@ route('GET', '/api/projects', async (req, url) => {
   const s = index();
   return { at: s.at, scanning: s.scanning, projects: s.projects.map(lite), dupGroups: s.dups.length };
 });
+// ---------- folders (studios from the watched folders + the user's own): labels only, nothing moves on disk
+const folderOverview = () => folders.overview(config().roots, index().projects);
+route('GET', '/api/folders', async () => { if (!index().at) await scan(); return folderOverview(); });
+route('POST', '/api/folders', async req => folders.create((await readBody(req)).name, folderOverview().folders));
+route('POST', '/api/folders/assign', async req => {
+  const b = await readBody(req), list = (Array.isArray(b.projects) ? b.projects : []).map(project).filter(Boolean);
+  if (!list.length) throw Object.assign(new Error('Project not found'), { code: 404 });
+  return folders.assign(list, b.folder || null, folderOverview().folders);
+});
+route('POST', '/api/folders/add-studio', async req => {
+  const add = folders.studioRoots((await readBody(req)).path, config().roots);
+  saveConfig({ roots: folders.mergeRoots(config().roots, add) });
+  await scan();
+  return { added: add.map(r => r.path), folder: folderOverview().folders.find(f => f.roots?.includes(add[0].path))?.id || null };
+});
+route('POST', '/api/folders/:id/rename', async (req, url, { id }) => folders.rename(id, (await readBody(req)).name, folderOverview().folders));
+route('POST', '/api/folders/:id/delete', (req, url, { id }) => folders.remove(id));
 route('POST', '/api/scan', (req, url) => { if (url.searchParams.get('soft')) return { started: softScan(60e3) }; scan().catch(() => { }); return { started: true }; });
 // which project is this folder (or a file inside it)? deepest match wins; also accepts an id or a name
 route('GET', '/api/find', async (req, url) => {

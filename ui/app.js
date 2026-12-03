@@ -3,6 +3,7 @@ import { agentName, setAgentName } from './agent.js';
 import { aboutPage } from './about.js';
 // VideoHub UI: hash router + pages. No build step.
 import { reviewPage } from './review.js';
+import { folderBar, loadFolders, onFolders, inFolder, folderName, currentFolder, moveToFolder, groupBy, groupHeading, picker, pref, setPref } from './folders.js';
 import { outputsPanel, outputActions } from './outputs-panel.js';
 import { activeRenders, elapsedSeconds, timeText, remainingText } from './render-status.js';
 import { thumbnailStudioPage } from './thumbstudio/page.js';
@@ -74,7 +75,7 @@ es.addEventListener('version', e => { const v = JSON.parse(e.data).v; if (v !== 
 es.addEventListener('renders', e => { rendersCache = JSON.parse(e.data); updateLive(); for (const f of renderSubs) f(rendersCache); });
 es.addEventListener('scan', e => {
   const ev = JSON.parse(e.data);
-  if (ev.phase === 'done') { if (userScan) toast(`Scan complete: ${ev.count} projects`); userScan = false; refreshProjectList(); }
+  if (ev.phase === 'done') { if (userScan) toast(`Scan complete: ${ev.count} projects`); userScan = false; loadFolders(); refreshProjectList(); }
   if (ev.phase === 'error' && userScan) { toast('Scan error: ' + ev.error, true); userScan = false; }
 });
 es.addEventListener('job', e => {
@@ -191,11 +192,14 @@ function renderSpeedControl(c) {
 }
 
 // ---------- Projects
-const state ={ q: '', status: '', family: '', root: '', sort: 'updated' };
+const state = { q: '', status: '', family: '', sort: pref('projects.sort', 'updated'), group: pref('projects.group', 'folder') };
+const PROJECT_GROUPS = { folder: p => folderName(p.id), status: p => PROJECT_STATUS_LABEL[p.status] || p.status, family: p => FAMILY[p.family] || p.family };
 async function projectsPage(page) {
+  await loadFolders();
+  const bar = folderBar();
   const recent = outputsPanel({ compact: true });
   page.append(h('div', { class: 'row' }, h('h1', {}, 'Projects'), h('span', { class: 'spacer' }),
-    h('button', { onclick: async () => { markUserScan(); await api('/api/scan', { method: 'POST' }); toast('Scan started…'); } }, 'Rescan')), recent.el);
+    h('button', { onclick: async () => { markUserScan(); await api('/api/scan', { method: 'POST' }); toast('Scan started…'); } }, 'Rescan')), bar.el, recent.el);
   const data = await api('/api/projects');
   const ps = data.projects;
   const total = ps.reduce((s, p) => s + (p.sizes?.total || 0), 0);
@@ -210,28 +214,40 @@ async function projectsPage(page) {
   if (!ps.length && !data.scanning) page.append(await welcomePanel());
   api('/api/disk').then(d => { const s = d.candidates.filter(c => c.preset === 'safe').reduce((a, c) => a + c.size, 0); const el = $('#cleanTile'); if (el) el.textContent = GB(s); }).catch(() => { });
 
-  const roots = [...new Set(ps.map(p => p.root))];
-  const sel = (key, opts) => h('select', { onchange: e => { state[key] = e.target.value; draw(); } }, opts.map(([v, t]) => h('option', { value: v, selected: state[key] === v }, t)));
+  const sel = (key, opts) => h('select', { 'aria-label': 'Filter by ' + key, onchange: e => { state[key] = e.target.value; draw(); } }, opts.map(([v, t]) => h('option', { value: v, selected: state[key] === v }, t)));
+  const keep = (key, label, opts) => picker(label, state[key], opts, v => { state[key] = v; setPref('projects.' + key, v); draw(); });
   page.append(h('div', { class: 'filters' },
     h('input', { type: 'search', placeholder: 'Search…', value: state.q, oninput: e => { state.q = e.target.value; draw(); } }),
     sel('status', [['', 'All statuses'], ...STATUSES.concat('done').map(s => [s, PROJECT_STATUS_LABEL[s] || s])]),
     sel('family', [['', 'All types'], ...Object.entries(FAMILY)]),
-    sel('root', [['', 'All folders'], ...roots.map(r => [r, r.split(/[\\/]/).slice(-2).join('/')])]),
-    sel('sort', [['updated', 'Recently updated'], ['size', 'Largest'], ['bloat', 'Most bloated'], ['notes', 'With open notes'], ['name', 'By name']]),
+    h('span', { class: 'spacer' }),
+    keep('sort', 'Sort', [['updated', 'Recently updated'], ['oldest', 'Oldest first'], ['name', 'Name A–Z'], ['name-desc', 'Name Z–A'], ['size', 'Largest'], ['bloat', 'Most bloated'], ['notes', 'Most open notes']]),
+    keep('group', 'Group by', [['none', 'Nothing'], ['folder', 'Folder'], ['status', 'Status'], ['family', 'Type']]),
   ));
-  const grid = h('div', { class: 'grid' }); page.append(grid);
+  const results = h('div', {}); page.append(results);
   function draw() {
     thumbObserver.disconnect();
     const q = state.q.toLocaleLowerCase('en-US');
-    let list = ps.filter(p => (!q || (p.title + ' ' + p.label).toLocaleLowerCase('en-US').includes(q)) && (!state.status || p.status === state.status) && (!state.family || p.family === state.family) && (!state.root || p.root === state.root));
+    let list = ps.filter(p => (!q || (p.title + ' ' + p.label).toLocaleLowerCase('en-US').includes(q)) && (!state.status || p.status === state.status) && (!state.family || p.family === state.family) && inFolder(p.id));
     const bloat = p => p.finalSize ? p.sizes.total / p.finalSize : 0;
-    list.sort({ updated: (a, b) => b.updated - a.updated, size: (a, b) => b.sizes.total - a.sizes.total, bloat: (a, b) => bloat(b) - bloat(a), notes: (a, b) => b.notesOpen - a.notesOpen, name: (a, b) => a.title.localeCompare(b.title, 'en-US') }[state.sort]);
-    grid.innerHTML = '';
-    if (!list.length) grid.append(h('div', { class: 'empty' }, 'No matching projects.'));
-    for (const p of list.slice(0, 300)) grid.append(projectCard(p));
+    const byName = (a, b) => a.title.localeCompare(b.title, 'en-US');
+    const sorts = { updated: (a, b) => b.updated - a.updated, oldest: (a, b) => a.updated - b.updated, size: (a, b) => b.sizes.total - a.sizes.total, bloat: (a, b) => bloat(b) - bloat(a), notes: (a, b) => b.notesOpen - a.notesOpen, name: byName, 'name-desc': (a, b) => byName(b, a) };
+    list.sort(sorts[state.sort] || sorts.updated);
+    results.innerHTML = '';
+    if (!list.length) results.append(h('div', { class: 'empty' }, currentFolder() && !ps.some(p => inFolder(p.id)) ? 'This folder is empty. Choose "All", then use 🗂 on a project card to move it here.' : 'No matching projects.'));
+    const group = state.group === 'folder' && currentFolder() ? null : PROJECT_GROUPS[state.group];
+    const groups = groupBy(list.slice(0, 300), group);
+    if (state.group === 'folder') groups.sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'en-US'));
+    const showFolder = !currentFolder() && group !== PROJECT_GROUPS.folder;
+    for (const [label, items] of groups) {
+      if (!items.length) continue;
+      if (label != null) results.append(groupHeading(label, items.length));
+      results.append(h('div', { class: 'grid' }, items.map(p => projectCard(p, showFolder))));
+    }
   }
   draw();
-  return () => { thumbObserver.disconnect(); recent.dispose(); };
+  const offFolders = onFolders(() => { draw(); recent.draw(); });
+  return () => { offFolders(); bar.dispose(); thumbObserver.disconnect(); recent.dispose(); };
 }
 // load a card's picture only when it scrolls into view
 const thumbObserver = new IntersectionObserver(entries => {
@@ -247,7 +263,7 @@ const thumbObserver = new IntersectionObserver(entries => {
   }
 }, { rootMargin: '200px' });
 function tile(k, v, onclick) { return h('div', { class: 'tile' + (onclick ? ' click' : ''), onclick }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v)); }
-function projectCard(p) {
+function projectCard(p, showFolder) {
   const out = p.sizes?.output || 0, junk = (p.sizes?.total || 0) - out;
   const ratio = p.finalSize ? p.sizes.total / p.finalSize : 0;
   // the picture plays the film; the rest of the card opens the project page
@@ -260,6 +276,7 @@ function projectCard(p) {
   return h('div', { class: 'card', onclick: () => openProject(p) }, thumb,
     h('div', { class: 'body' },
       h('div', { class: 't', title: p.label }, p.title),
+      showFolder ? h('div', { class: 'cardfolder', title: p.label }, '📁 ' + folderName(p.id)) : null,
       h('div', { class: 'meta' }, pill(p.status, (PROJECT_STATUS_LABEL[p.status] || p.status) + (p.statusAuto && p.status !== 'in-progress' ? '*' : '')), pill('fam', FAMILY[p.family] || p.family), p.notesOpen ? pill('open', p.notesOpen + (p.notesOpen === 1 ? ' note' : ' notes')) : null),
       h('div', { class: 'meta' }, h('span', {}, GB(p.sizes?.total)), p.finalSize ? h('span', { class: ratio > 3 ? 'red' : 'muted' }, `final ${GB(p.finalSize)}${ratio > 1.5 ? ` · ${ratio.toFixed(1)}×` : ''}`) : null, h('span', { class: 'spacer' }), h('span', { class: 'dim' }, AGO(p.updated)),
         ),
@@ -268,6 +285,7 @@ function projectCard(p) {
         p.live ? h('button', { class: 'ghost cardlink', onclick: e => { e.stopPropagation(); openProject(p); } }, 'Live code') : null,
         p.latest ? h('button', { class: 'ghost cardlink', title: 'Latest saved MP4; may differ from the live code', onclick: e => { e.stopPropagation(); location.hash = `#/review/${p.id}/${encodeURIComponent(p.latest)}`; } }, 'Latest MP4') : null,
         h('span', { class: 'spacer' }),
+        h('button', { class: 'cardbtn', title: 'Move to a VideoHub folder…', 'aria-label': 'Move to folder', onclick: e => { e.stopPropagation(); moveToFolder(p); } }, '🗂'),
         h('button', { class: 'cardbtn', title: 'Open folder in file manager', onclick: e => { e.stopPropagation(); openFolder(p.id); } }, '📂'),
         h('button', { class: 'cardbtn', title: `Remove project… (from the list or to the ${trashName()})`, onclick: e => { e.stopPropagation(); removeProject(p, () => render()); } }, '🗑')),
       h('div', { class: 'bloat', title: 'green: videos, orange: intermediate files' }, h('i', { style: { width: (100 * out / Math.max(1, p.sizes?.total)) + '%', background: 'var(--green)' } }), h('i', { style: { width: (100 * junk / Math.max(1, p.sizes?.total)) + '%', background: 'var(--accent)' } })),
@@ -325,11 +343,14 @@ async function projectPage(page, id) {
   api(`/api/project/${id}/live?probe=1`).then(li => { if (li?.ok) { liveBtn.hidden = false; liveBtn.classList.add('primary'); /* always prominent: the code is usually newer than the last render */ } }).catch(() => { });
   const statusSel = h('select', { onchange: async e => { await api(`/api/project/${id}/meta`, { method: 'POST', body: { status: e.target.value } }); toast('Status saved'); } },
     (STATUSES.includes(p.status) ? STATUSES : [p.status, ...STATUSES]).map(s => h('option', { value: s, selected: s === p.status }, PROJECT_STATUS_LABEL[s] || s)));
+  await loadFolders();
+  const folderBtn = h('button', { title: 'Move to a VideoHub folder…', onclick: async () => { await moveToFolder(p); folderBtn.textContent = '🗂 ' + folderName(id); } }, '🗂 ' + folderName(id));
   page.append(
     h('div', { class: 'sub' }, h('a', { href: '#/' }, 'Projects'), ' / ', p.label),
     h('div', { class: 'row', style: { marginTop: '6px' } }, h('h1', {}, p.title), pill('fam', FAMILY[p.family] || p.family), h('span', { class: 'spacer' }),
       latest ? h('button', { class: 'primary', onclick: () => location.hash = `#/review/${id}/${encodeURIComponent(latest.rel)}` }, 'Review') : null,
       liveBtn,
+      folderBtn,
       h('button', { title: 'Thumbnails for this project (Thumbnail Studio)', onclick: () => openProjectThumbnail(p) }, '🖼 Thumbnail'),
       h('button', { title: p.path, onclick: () => openFolder(id) }, '📂 Open folder'),
       h('button', { onclick: async () => { await api(`/api/project/${id}/rescan`, { method: 'POST' }); render(); } }, 'Rescan'),
@@ -489,13 +510,18 @@ async function rendersPage(page) {
     }
   };
   const clock = setInterval(tickTimers, 1000);
+  await loadFolders();
+  let hrows = [], last = null;
+  const bar = folderBar();
   const outs = outputsPanel();
-  page.append(h('h2', {}, 'Current renders'), live, h('h2', {}, 'Render speed and protection'), settings);
+  page.append(bar.el, h('h2', {}, 'Current renders'), live, h('h2', {}, 'Render speed and protection'), settings);
   page.append(h('div', { class: 'row recent-heading' }, h('h2', {}, 'Recent renders'), h('span', { class: 'spacer' }), h('a', { href: '#/outputs' }, 'Open list →')), outs.el, h('h2', {}, 'History'), hist);
   api('/api/guard/settings').then(gs => settings.append(guardPanel(gs))).catch(() => settings.append(h('div', { class: 'empty' }, 'Could not load render settings.')));
   const draw = d => {
     if (!d) return;
-    const g = d.guard || {}, active = activeRenders(d);
+    last = d;
+    // a command waiting for a yes is never hidden by the folder filter
+    const g = d.guard || {}, active = activeRenders(d), shown = active.filter(r => r.job?.needsApproval || inFolder(renderOf(r).projectId, renderOf(r).project));
     timedRows = new Map(active.map(r => [r.key, r]));
     live.innerHTML = '';
     live.append(h('div', { class: 'tiles' },
@@ -513,7 +539,7 @@ async function rendersPage(page) {
     if (hogs.length) live.append(h('div', { class: 'panel hogs' },
       h('b', {}, 'Programs using RAM: '), hogs.map((x, i) => [i ? ', ' : '', h('span', { class: x.bytes >= 3 * 1024 ** 3 ? 'red' : 'accent' }, `${x.name} ${GB(x.bytes)}`)]),
       h('div', { class: 'dim' }, 'Closing these while rendering can speed up the render and keep your computer responsive. On a 16 GB computer, an Android emulator alone can use 8 GB.')));
-    const rows = active.map(row => {
+    const rows = shown.map(row => {
       const r = row.native, j = row.job;
       const label = j?.projectName || r?.project || r?.cwd || 'Render';
       const session = j?.session?.title || r?.session?.title || '';
@@ -543,27 +569,52 @@ async function rendersPage(page) {
     });
     live.append(rows.length ? h('div', { class: 'panel active-render-table' }, h('table', { class: 't' },
       h('tr', {}, h('th', {}, 'Project / session'), h('th', {}, 'Running task'), h('th', {}, 'Progress'), h('th', { class: 'num' }, 'Elapsed'), h('th', { class: 'num' }, 'Estimated remaining'), h('th', { class: 'num' }, 'CPU'), h('th', { class: 'num' }, 'RAM'), h('th', {})), rows))
-      : h('div', { class: 'empty' }, 'No renders are running.'));
+      : h('div', { class: 'empty' }, active.length ? 'No renders are running in this folder.' : 'No renders are running.'));
+    if (active.length > shown.length) live.append(h('div', { class: 'sub' }, `${active.length - shown.length} render(s) in other folders · choose "All" to see them.`));
     const sn = (d.snipp || []).filter(s => s.state === 'running' || Date.now() - s.updated < 864e5);
     if (sn.length) live.append(h('h2', {}, 'Snipp exports'), h('div', { class: 'panel', style: { padding: '4px 6px' } }, h('table', { class: 't' }, sn.map(s => h('tr', {}, h('td', {}, s.name), h('td', {}, pill(s.state === 'done' ? 'approved' : s.state === 'running' ? 'revision' : 'done', s.state)), h('td', {}, s.progress != null ? `${Math.round(s.progress * 100)}%` : ''), h('td', { class: 'num dim' }, AGO(s.updated)))))));
   };
   const cmd = async (action, rootPid) => { const r = await api('/api/renders/cmd', { method: 'POST', body: { action, rootPid } }); if (r.note) toast(r.note, true); };
-  const d = await api('/api/renders').catch(e => { clearInterval(clock); outs.dispose(); throw e; }); draw(d);
-  const jobsDone = (d.jobs || []).filter(j => !['queued', 'running'].includes(j.state)).slice(0, 15);
-  const hrows = [...jobsDone.map(j => ({ at: j.finishedAt || j.createdAt, event: j.state === 'done' ? 'FINISHED' : j.state.toUpperCase(), session: j.session?.title || '', project: j.projectName, detail: `VideoHub ${j.mode}${j.chunks?.length ? ' · ' + j.chunks.length + ' chunks' : ''}${j.durationSec ? ' · ' + DUR(j.durationSec) : ''}` })), ...(d.history || [])].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  hist.append(hrows.length ? h('div', { class: 'panel', style: { padding: '4px 6px' } }, h('table', { class: 't' },
-    h('tr', {}, h('th', {}, 'Time'), h('th', {}, 'Event'), h('th', {}, 'Session'), h('th', {}, 'Project'), h('th', {}, 'Details')),
-    hrows.slice(0, 200).map(x => h('tr', {}, h('td', { class: 'num muted' }, String(x.at).replace('T', ' ').slice(0, 16)), h('td', {}, x.event), h('td', {}, x.session), h('td', { class: 'muted' }, x.project), h('td', { class: 'muted' }, x.detail))))) : h('div', { class: 'empty' }, 'No history yet.'));
+  const d = await api('/api/renders').catch(e => { clearInterval(clock); bar.dispose(); outs.dispose(); throw e; });
+  const jobsDone = (d.jobs || []).filter(j => !['queued', 'running'].includes(j.state)).slice(0, 200);
+  hrows = [...jobsDone.map(j => ({ at: j.finishedAt || j.createdAt, event: j.state === 'done' ? 'FINISHED' : j.state.toUpperCase(), session: j.session?.title || '', projectId: j.project, project: j.projectName, detail: `VideoHub ${j.mode}${j.chunks?.length ? ' · ' + j.chunks.length + ' chunks' : ''}${j.durationSec ? ' · ' + DUR(j.durationSec) : ''}` })), ...(d.history || [])];
+  draw(d);
+  const view = { key: pref('history.key', 'at'), dir: +pref('history.dir', '-1'), group: pref('history.group', 'none') };
+  const COLUMNS = [['at', 'Time'], ['event', 'Event'], ['session', 'Session'], ['project', 'Project'], ['folder', 'Folder'], ['detail', 'Details']];
+  const value = (x, key) => String(key === 'folder' ? folderName(x.projectId, x.project) : x[key] || '');
+  const sortBy = key => { view.dir = view.key === key ? -view.dir : key === 'at' ? -1 : 1; view.key = key; setPref('history.key', key); setPref('history.dir', view.dir); drawHistory(); };
+  const drawHistory = () => {
+    const rows = hrows.filter(x => inFolder(x.projectId, x.project))
+      .sort((a, b) => view.dir * value(a, view.key).localeCompare(value(b, view.key), 'en-US', { numeric: true }) || String(b.at).localeCompare(String(a.at))).slice(0, 200);
+    const groups = groupBy(rows, view.group === 'none' ? null : x => value(x, view.group) || '—');
+    const line = x => h('tr', {}, h('td', { class: 'num muted' }, String(x.at).replace('T', ' ').slice(0, 16)), h('td', {}, x.event), h('td', {}, x.session), h('td', { class: 'muted' }, x.project), h('td', { class: 'muted' }, folderName(x.projectId, x.project)), h('td', { class: 'muted' }, x.detail));
+    hist.replaceChildren(
+      h('div', { class: 'filters' }, picker('Group by', view.group, [['none', 'Nothing'], ['folder', 'Folder'], ['project', 'Project'], ['event', 'Event']], v => { view.group = v; setPref('history.group', v); drawHistory(); }),
+        h('span', { class: 'dim' }, 'Click a column title to sort')),
+      rows.length ? h('div', { class: 'panel', style: { padding: '4px 6px', overflowX: 'auto' } }, h('table', { class: 't' },
+        h('tr', {}, COLUMNS.map(([k, t]) => h('th', { 'aria-sort': view.key === k ? (view.dir > 0 ? 'ascending' : 'descending') : null },
+          h('button', { class: 'sorthead' + (view.key === k ? ' on' : ''), onclick: () => sortBy(k) }, t, view.key === k ? (view.dir > 0 ? ' ▲' : ' ▼') : '')))),
+        groups.map(([label, items]) => [label != null ? h('tr', { class: 'grouprow' }, h('td', { colspan: String(COLUMNS.length) }, h('b', {}, label), ' ', h('span', { class: 'dim' }, items.length))) : null, items.map(line)])))
+        : h('div', { class: 'empty' }, hrows.length ? 'No history for this folder.' : 'No history yet.'));
+  };
+  drawHistory();
+  const offFolders = onFolders(() => { draw(last); drawHistory(); outs.draw(); });
   const sub = x => draw(x); renderSubs.add(sub);
-  return () => { clearInterval(clock); renderSubs.delete(sub); outs.dispose(); };
+  return () => { clearInterval(clock); renderSubs.delete(sub); offFolders(); bar.dispose(); outs.dispose(); };
 }
+// the project behind a running render: the queue's job knows it, a render seen outside the queue only its folder
+const renderOf = r => ({ projectId: r.job?.project, project: r.job?.projectName || r.native?.project || r.native?.cwd });
 
 // ---------- dedicated recent-render history
 async function outputsPage(page) {
-  const panel = outputsPanel();
+  await loadFolders();
+  let bar = null;
+  const panel = outputsPanel({ onData: () => bar?.draw() });
+  bar = folderBar({ count: fid => panel.count(fid) });
+  const off = onFolders(() => panel.draw());
   page.append(h('div', { class: 'row' }, h('h1', {}, 'Recent renders'), h('span', { class: 'spacer' }), h('a', { href: '#/renders' }, 'Running renders →')),
-    h('p', { class: 'sub' }, 'Your finished videos, newest first. Open a video, find it in its folder or review it in VideoHub.'), panel.el);
-  return panel.dispose;
+    h('p', { class: 'sub' }, 'Your finished videos. Filter by folder, sort or group them; open a video, find it in its folder or review it in VideoHub.'), bar.el, panel.el);
+  return () => { off(); bar.dispose(); panel.dispose(); };
 }
 
 // ---------- render settings (RenderGuard): presets, a temporary full-power window, and the sliders
