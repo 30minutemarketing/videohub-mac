@@ -285,9 +285,10 @@ function projectCard(p, showFolder) {
         p.live ? h('button', { class: 'ghost cardlink', onclick: e => { e.stopPropagation(); openProject(p); } }, 'Live code') : null,
         p.latest ? h('button', { class: 'ghost cardlink', title: 'Latest saved MP4; may differ from the live code', onclick: e => { e.stopPropagation(); location.hash = `#/review/${p.id}/${encodeURIComponent(p.latest)}`; } }, 'Latest MP4') : null,
         h('span', { class: 'spacer' }),
-        h('button', { class: 'cardbtn', title: 'Move to a VideoHub folder…', 'aria-label': 'Move to folder', onclick: e => { e.stopPropagation(); moveToFolder(p); } }, '🗂'),
-        h('button', { class: 'cardbtn', title: 'Open folder in file manager', onclick: e => { e.stopPropagation(); openFolder(p.id); } }, '📂'),
-        h('button', { class: 'cardbtn', title: `Remove project… (from the list or to the ${trashName()})`, onclick: e => { e.stopPropagation(); removeProject(p, () => render()); } }, '🗑')),
+        h('span', { class: 'cardbtns' },
+          h('button', { class: 'cardbtn', title: 'Move to a VideoHub folder…', 'aria-label': 'Move to folder', onclick: e => { e.stopPropagation(); moveToFolder(p); } }, '🗂'),
+          h('button', { class: 'cardbtn', title: 'Open folder in file manager', onclick: e => { e.stopPropagation(); openFolder(p.id); } }, '📂'),
+          h('button', { class: 'cardbtn', title: `Remove project… (from the list or to the ${trashName()})`, onclick: e => { e.stopPropagation(); removeProject(p, () => render()); } }, '🗑'))),
       h('div', { class: 'bloat', title: 'green: videos, orange: intermediate files' }, h('i', { style: { width: (100 * out / Math.max(1, p.sizes?.total)) + '%', background: 'var(--green)' } }), h('i', { style: { width: (100 * junk / Math.max(1, p.sizes?.total)) + '%', background: 'var(--accent)' } })),
     ));
 }

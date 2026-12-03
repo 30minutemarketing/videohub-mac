@@ -226,3 +226,5 @@ td.nowrap { white-space: nowrap; }
 button.sorthead { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
 button.sorthead:hover, button.sorthead.on { background: none; color: var(--text); }
 table.t tr.grouprow td { background: var(--row); }
+.card .cardbtns { display: inline-flex; gap: 4px; margin-left: auto; }
+.card .cardbtns .cardbtn { width: 30px; }
