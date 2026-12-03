@@ -1,5 +1,6 @@
 import { norm } from './util.js';
 // VideoHub server: http://127.0.0.1:7788  (UI + JSON API + server-sent events). Local only.
+import './mac-only.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

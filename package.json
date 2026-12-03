@@ -2,7 +2,7 @@
   "name": "videohub",
   "version": "0.1.0",
   "private": true,
-  "description": "Local cross-platform review studio and protected render queue for videos written as code by Claude Code or OpenCode.",
+  "description": "VideoHub for Mac: a local review studio and protected render queue for videos written as code by Claude Code or OpenCode.",
   "license": "MIT",
   "keywords": [
     "claude",
@@ -15,16 +15,12 @@
     "puppeteer",
     "ffmpeg",
     "review",
-    "windows",
-    "linux",
     "macos",
     "opencode"
   ],
   "type": "module",
   "main": "server/hub.js",
   "os": [
-    "win32",
-    "linux",
     "darwin"
   ],
   "scripts": {

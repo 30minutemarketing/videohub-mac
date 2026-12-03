@@ -1,5 +1,7 @@
 # Platform support
 
+> **VideoHub for Mac supports macOS only.** The hub and installer refuse to start on Windows or Linux. Tested on an Apple M4 MacBook Air ([record](MACOS-BASELINE.md)); other Macs are unverified. The notes below about other systems describe the upstream project this edition is based on.
+
 Windows remains the established platform. Linux and macOS support are **new, not yet tested on real machines**; their operating-system calls are covered by injected tests on Windows. Passing unit tests does not establish desktop integration or render performance on another operating system.
 
 `server/platform.js` owns operating-system integrations. The queue, cleanup, UI and MCP tools keep the same public contracts. Everything stays local: the hub listens on `127.0.0.1`.
@@ -31,12 +33,6 @@ Windows remains the established platform. Linux and macOS support are **new, not
 | Desktop launcher | Node-based shortcut (minimized) or `open.cmd`; a console may appear briefly | Desktop entry with SVG icon | Optional executable `VideoHub.command`; no `.app` bundle |
 | Claude Code integration | CLI MCP registration, skill and managed global rule | Same integrations through shared Node helper | Same integrations through shared Node helper |
 | OpenCode integration | CLI MCP registration; JSONC-tolerant fallback only if CLI is absent; skill and managed rule | Same integrations through shared Node helper | Same integrations through shared Node helper |
-
-## Windows security behavior
-
-Windows lifecycle and runtime paths do not add execution-policy overrides. Setup/update/uninstall call the shared Node installer directly; PowerShell compatibility wrappers respect existing script policy. Runtime integrations do not compile inline C#, use custom P/Invoke or generate PowerShell scripts. Folder selection loads the installed WinForms dialog and has a typed-path fallback; reversible deletion uses an installed .NET API while retaining the Bin safety checks. Normal launch, shortcuts and login startup use the installed Node runtime directly. The old VBScript/PowerShell launchers are no longer shipped; update migrates owned shortcuts/startup entries and recycles those files only after safe reference checks. Unknown/unreadable entries or migration failures retain the old launcher files with a warning; migration does not execute retired helper binaries.
-
-This reduces unnecessary launch/compiler machinery. It does not certify the source or a downloaded archive as malware-free, establish a false-positive verdict, provide a trusted publisher signature or guarantee SmartScreen, Smart App Control or antivirus acceptance. Execution-policy errors, reputation warnings and malware detections need their exact messages to be assessed. No security-tool exclusions, policy downgrades or automatic file submissions are part of VideoHub. Older distributed copies need an explicit update; local source changes do not alter them. See [Windows security guidance](WINDOWS-SECURITY.md).
 
 ## Optional Linux tools
 
