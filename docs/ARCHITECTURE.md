@@ -1,7 +1,7 @@
 # VideoHub architecture
 
 A local Node 22 server (ES modules, no build step, two npm dependencies plus `puppeteer-core` for render scripts),
-a vanilla-JS UI, built-in Node render protection and MCP tools for Claude Code or OpenCode. Windows is established; Linux and macOS are new and await real-machine acceptance. There is no compiled helper program.
+a vanilla-JS UI, built-in Node render protection and MCP tools for Claude Code or OpenCode. This edition supports macOS only (`server/mac-only.js`); Windows and Linux branches left from the upstream project are unsupported. There is no compiled helper program.
 What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.md).
 
 ## Processes and lifetime
@@ -73,9 +73,9 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 ## Testing
 - `npm test` runs `node:test` with fake home, temp, config, workspace and data inside `.test-tmp`. `node --check` covers changed source. OS-specific unit tests inject process, filesystem and command dependencies; no real dialogs, Trash or login startup changes are required.
 - A scratch hub must use `VIDEOHUB_PORT=7799`, `VIDEOHUB_DATA_DIR=<scratch>`, `VIDEOHUB_BASE_DIR=<scratch>`, `VIDEOHUB_GUARD=off`, `VIDEOHUB_JOBS=off`, `VIDEOHUB_NO_WINDOW=1` and, when needed, `VIDEOHUB_IDLE_SEC=600`. Set the same port on every CLI call. Never contact the user's port 7788 in development tests.
-- Shell syntax is checked with `bash -n` when Bash is available, otherwise reported as skipped. CI includes Windows, Linux and macOS with Node 22; real desktop acceptance remains separate. Browser uploads cannot carry `.github/` workflows.
+- Shell syntax is checked with `bash -n` when Bash is available, otherwise reported as skipped. This repository has no CI workflow; run `npm test` on a Mac before publishing.
 - Installer tests use dry-run or a fake home and injected agent registration. Never change the real agent configurations while testing.
-- Film preview/review is required before rendering; application-page smoke tests need no film playback or render. Real Linux/macOS installation, sound render, protection, Stop, Trash restore and lifecycle acceptance are listed in [PLATFORMS.md](PLATFORMS.md).
+- Film preview/review is required before rendering; application-page smoke tests need no film playback or render. Hardware checks still to be done are listed in [PLATFORMS.md](PLATFORMS.md).
 
 ## Operating-system integration
 `server/platform.js` is the only module reading `process.platform`. Its injectable factory provides paths, tools/browser discovery, file opening/reveal, folder dialogs, reversible Trash, volumes, notifications, process enumeration/tree termination, render priority/CPU affinity, and login startup. The existing util exports and queue/guard/cleanup contracts remain. Windows retains registry, transparent PowerShell command and Explorer integrations. Runtime folder selection loads the installed WinForms folder dialog (`Add-Type -AssemblyName`, nothing compiled) with a topmost owner; Trash uses the installed .NET Recycle Bin API and refuses disabled/oversized/unavailable Bin operations. There is no inline C# compiler, custom P/Invoke, generated PowerShell runtime file, encoded command or execution-policy override. Normal launch, new shortcuts and login startup invoke the installed Node executable through `scripts/install.mjs open`; `open.cmd` is the clickable launcher. `open.vbs`/`open.ps1` are gone: update re-points owned shortcut/HKCU Run entries to Node before retiring those files (`install.mjs retire-legacy --launchers`). Unknown/unreadable references or migration failures retain old launchers and report a warning.
@@ -84,5 +84,5 @@ Linux reads `/proc` directly, falling back to `ps`. Queue children have separate
 
 macOS discovers native browsers in `/Applications` and `~/Applications`, uses `open` / AppleScript for system UI, Finder for restorable Trash and a LaunchAgent plist for login startup. Finder Automation refusal leaves files untouched. The Desktop launcher is a `.command` file rather than an unsigned application bundle. Capabilities drive UI labels and hide unsupported CPU controls; browser modules do not inspect the host OS. VideoToolbox is tested by the same short encode probe as other hardware encoders, with Apple Silicon quality and Intel bitrate candidates.
 
-## Distribution and Windows trust
-The upload folder is built from committed source, excluding machine-local data and dependencies. Already distributed archives and installed copies remain unchanged until an explicit distribution/update. `scripts/distribution-safety.test.js` rejects compiled executable helper files and application bundles in the source tree. Installed Node, browsers and ffmpeg remain external runtime requirements. These checks describe packaging and behavior; they do not identify an antivirus verdict or confer publisher reputation. Distinguish a named malware detection from SmartScreen reputation, Smart App Control and PowerShell policy errors before investigating an alert. Do not work around an alert by disabling protection or adding blanket exclusions; any vendor submission requires the exact distributable and the user's authorization. See [WINDOWS-SECURITY.md](WINDOWS-SECURITY.md).
+## Distribution
+The repository ships source only. `scripts/distribution-safety.test.js` rejects compiled executable helper files and application bundles in the source tree. Node, the browser and ffmpeg are external runtime requirements. Installed copies change only through an explicit update.

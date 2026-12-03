@@ -81,6 +81,7 @@
 .app.app-editor > .main { grid-column: 2; min-width: 0; }
 .app.app-editor:not(.side-peek) > .side { padding: 10px 4px; align-items: stretch; overflow: hidden; }
 .app.app-editor:not(.side-peek) > .side .logo { font-size: 0; padding: 2px 0 12px; justify-content: center; }
+.app.app-editor:not(.side-peek) > .side .logo span { display: none; }
 .app.app-editor:not(.side-peek) > .side .nav a { font-size: 0; justify-content: center; padding: 8px 0; position: relative; gap: 0; }
 .app.app-editor:not(.side-peek) > .side .nav a::before { font-size: 17px; line-height: 1; }
 .app.app-editor:not(.side-peek) > .side .nav .count { position: absolute; top: 1px; right: 0; font-size: 9.5px; padding: 0 4px; margin: 0; line-height: 14px; }
@@ -91,6 +92,7 @@
 .app.app-editor .nav a[data-nav=thumbstudio]::before { content: '🖼'; }
 .app.app-editor .nav a[data-nav=disk]::before { content: '💾'; }
 .app.app-editor .nav a[data-nav=settings]::before { content: '⚙'; }
+.app.app-editor .nav a[data-nav=about]::before { content: 'ℹ'; }
 .app.app-editor.side-peek > .side { position: fixed; left: 0; top: 0; bottom: 0; width: 210px; z-index: 80; box-shadow: 8px 0 30px rgba(0,0,0,.5); }
 
 .rv2-view { position: relative; overflow: hidden; background: #0a0a0c; border-radius: 10px; }

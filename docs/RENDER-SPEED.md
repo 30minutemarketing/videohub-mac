@@ -1,5 +1,7 @@
 # Render speed
 
+> **Note for VideoHub for Mac:** the measurements below were made on a Windows PC by the upstream project. They are not Mac results. For what was measured on an Apple M4 MacBook Air, see the [test record](MACOS-BASELINE.md).
+
 What the film render script (`templates/new-film/render.js`, the same file as `examples/hello-film/render.js`) does to
 render fast without losing quality, how to pick the encoder, how to check quality yourself, and what was measured.
 

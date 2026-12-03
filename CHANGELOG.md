@@ -1,0 +1,16 @@
+# Change log
+
+## VideoHub for Mac 0.1.0
+
+The first release of the Mac edition, based on the open-source [VideoHub by TensaikunYT](https://github.com/TensaikunYT/Videohub) (MIT).
+
+- Renamed to **VideoHub for Mac**.
+- New **About** page: Garry Lynn Baker, Fixintoo Media LLC, and the [Skool community](https://www.skool.com/affiliating).
+- **macOS only.** The hub and installer refuse to start on Windows or Linux, and the Windows launch and setup files are gone.
+- Fixed: cancelling a render on macOS now stops it, including late browser processes.
+- Fixed: sound added after a preview was opened is picked up.
+- Fixed: a project's saved render command runs when it has no render script.
+- Fixed: the narrow sidebar in the preview shows the logo and the About entry correctly.
+- Documentation and screenshots updated for the Mac.
+
+Tested on an Apple M4 MacBook Air ([test record](docs/MACOS-BASELINE.md)). Other Macs have not been tested.

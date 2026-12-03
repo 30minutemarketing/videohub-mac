@@ -1,5 +1,7 @@
 # VideoHub for Mac — development roadmap
 
+> **Status:** the current release runs from source with `setup.sh`. The `.app` / `.dmg` stages below are future plans and are not available. The checkboxes were not updated after testing; see the test record.
+
 Target: Apple Silicon arm64 desktop `.app` and `.dmg`
 Branch: `feature/macos-desktop`
 Baseline: [MACOS-BASELINE.md](MACOS-BASELINE.md)

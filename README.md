@@ -14,6 +14,8 @@ VideoHub for Mac is for people who want to use videos to help build a profitable
 
 ![Live preview with a note on a frame](docs/screenshots/review-live-preview.png)
 
+![The About page](docs/screenshots/about.png)
+
 ## Features
 - **Projects** — every film in your watched folders with its videos, versions, notes and disk use; a live cover for
   films that have no video yet.
@@ -136,10 +138,9 @@ From the installed folder run `bash uninstall.sh --dry-run`, then `bash uninstal
 - **Renders fail at once** — ffmpeg or a native Chrome/Chromium/Edge browser missing (Settings → Tools), or `puppeteer-core` missing for a
   film's render script (VideoHub ships one; run `npm install` in VideoHub's folder).
 - **Port 7788 is taken** — set `"port"` in `data/config.json`.
-- **Coming from an older (Turkish) build** — see [docs/MIGRATING.md](docs/MIGRATING.md).
 
 ## Development
-`npm test` runs the suites; see [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+See the [change log](CHANGELOG.md). `npm test` runs the suites; see [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## License
 [MIT](LICENSE). Based on the open-source [VideoHub by TensaikunYT](https://github.com/TensaikunYT/Videohub); Mac changes © 2026 Garry Lynn Baker, Fixintoo Media LLC.
