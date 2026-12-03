@@ -25,24 +25,6 @@ test('the retained PowerShell helper passes clear commands without an execution-
   assert.equal(calls[0][2].timeout, 10);
 });
 
-test('Windows clickable lifecycle entry points invoke Node directly without policy overrides', () => {
-  assert.equal(exists('open.vbs'), false); assert.equal(exists('open.ps1'), false);
-  for (const [file, action] of [['open.cmd', 'open'], ['SETUP.cmd', 'setup'], ['UPDATE.cmd', 'update'], ['UNINSTALL.cmd', 'uninstall']]) {
-    assert.ok(read(file).split(/\r?\n/).includes(`node "%~dp0scripts\\install.mjs" ${action} %*`), file);
-    assert.doesNotMatch(read(file), /powershell|wscript|ExecutionPolicy|EncodedCommand/i, file);
-  }
-});
-
-test('PowerShell compatibility wrappers only forward lifecycle actions while respecting native policy', () => {
-  for (const [file, action] of [['setup.ps1', 'setup'], ['update.ps1', 'update'], ['uninstall.ps1', 'uninstall']]) {
-    const source = read(file);
-    assert.match(source, /install\.mjs/, file);
-    assert.match(source, new RegExp("['\"]" + action + "['\"]"), file);
-    assert.doesNotMatch(source, /-ExecutionPolicy|-EncodedCommand|Set-ExecutionPolicy|Unblock-File|(?:Add|Set)-MpPreference/i, file);
-    assert.doesNotMatch(source, /WScript\.Shell|Copy-Item|Remove-Item|Start-Process|Set-ItemProperty/i, 'Lifecycle mutations belong to the shared Node installer: ' + file);
-  }
-});
-
 test('legacy retirement lists the old helper, its build leftovers and (only on request) the old launchers', () => {
   assert.equal(parseOptions(['retire-legacy', '--target', 'X', '--launchers']).launchers, true);
   const install = path.join(path.sep, 'VideoHub'), guard = path.join(install, 'guard');

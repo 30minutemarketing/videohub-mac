@@ -1,5 +1,6 @@
 import { trashName, setSystemCapabilities, sameFolder } from './system.js';
 import { agentName, setAgentName } from './agent.js';
+import { aboutPage } from './about.js';
 // VideoHub UI: hash router + pages. No build step.
 import { reviewPage } from './review.js';
 import { outputsPanel, outputActions } from './outputs-panel.js';
@@ -134,7 +135,7 @@ function updateLive() {
 }
 
 // ---------- router
-const pages = { outputs: outputsPage, projects: projectsPage, p: projectPage, review: reviewPage, renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage };
+const pages = { outputs: outputsPage, projects: projectsPage, p: projectPage, review: reviewPage, renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, about: page => aboutPage(page, h) };
 let cleanup = null;
 async function render() {
   await agentReady;
@@ -155,7 +156,7 @@ async function welcomePanel() {
   const c = await api('/api/config').catch(() => ({ roots: [] }));
   const on = (c.roots || []).filter(r => r.enabled !== false), ex = c.example || {};
   const box = h('div', { class: 'panel', style: { marginTop: '14px', maxWidth: '860px' } },
-    h('h2', { style: { marginTop: 0 } }, 'Welcome to VideoHub'),
+    h('h2', { style: { marginTop: 0 } }, 'Welcome to VideoHub for Mac'),
     h('p', {}, `VideoHub lists the film projects in the folders it watches. Ask ${agentName()} for a video: it builds the film as code in one of these folders, opens it here in the live preview (no render), and you leave notes on the frames and press "Send to ${agentName()}".`),
     h('div', { class: 'sub' }, on.length ? 'Watched now:' : 'No folder is watched yet.'),
     on.length ? h('ul', { style: { margin: '4px 0 10px' } }, on.map(r => h('li', { class: 'mono', style: { fontSize: '12.5px' } }, r.path))) : null,
